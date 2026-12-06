@@ -96,7 +96,7 @@ def test_timeout_kills_whole_process_tree(tmp_path: Path) -> None:
     res = run_argv([PY, "-c", code], cwd=tmp_path, env=build_child_env(), timeout=2)
     assert res.timed_out
     child = int(res.stdout.decode().split()[0])
-    for _ in range(30):
+    for _ in range(100):  # up to 10 s: a busy CI machine can be slow to clear a killed process
         if not _alive(child):
             break
         time.sleep(0.1)

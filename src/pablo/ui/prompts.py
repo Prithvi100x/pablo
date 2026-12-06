@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import difflib
+import importlib
 import os
 import re
 import sys
@@ -112,7 +113,9 @@ class LineReader:
             except ImportError:
                 pass
         try:
-            import readline
+            # loaded untyped: readline does not exist on Windows (unless pyreadline3 provides it),
+            # so its type stubs are empty there and mypy on Windows rejects every call
+            readline: Any = importlib.import_module("readline")
 
             self._readline = readline
             readline.set_completer_delims(" \t\n")
