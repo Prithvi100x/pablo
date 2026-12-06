@@ -4,7 +4,7 @@
 Runs on your laptop with a 4B model through Ollama. Checks its own work. Never claims "done" without proof.</p>
 
 <p align="center">
-  <a href="https://github.com/{{OWNER}}/pablo/actions/workflows/ci.yml"><img src="https://github.com/{{OWNER}}/pablo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Prithvi100x/pablo/actions/workflows/ci.yml"><img src="https://github.com/Prithvi100x/pablo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB" alt="Python 3.11 to 3.13">
   <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-555" alt="macOS, Linux, Windows">
   <img src="https://img.shields.io/badge/types-mypy%20strict-2A6DB2" alt="mypy strict">
@@ -54,7 +54,7 @@ edited tests). Run it yourself with one command.
 ## Quick start
 
 ```bash
-git clone https://github.com/{{OWNER}}/pablo && cd pablo
+git clone https://github.com/Prithvi100x/pablo && cd pablo
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pablo check                                    # proves Pablo works on this computer, no model needed
