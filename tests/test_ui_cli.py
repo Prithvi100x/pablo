@@ -162,7 +162,8 @@ def test_no_arguments_shows_the_welcome_screen(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(cli, "gather_welcome_state", lambda *a, **k: state)
     result = runner.invoke(cli.app, [])
     assert result.exit_code == 0
-    assert "██" in result.output and "Ready" in result.output and "/work/here" in result.output
+    shown = str(Path("/work/here"))  # \\work\\here on Windows
+    assert "██" in result.output and "Ready" in result.output and shown in result.output
     for command in ("pablo chat -m qwen3:4b", "pablo check", "pablo calibrate", "pablo --help"):
         assert command in result.output
     assert "Usage:" not in result.output

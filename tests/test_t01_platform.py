@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import sys
 import time
 from pathlib import Path
@@ -74,33 +73,28 @@ def test_timeout_kills_process(tmp_path: Path) -> None:
     assert time.monotonic() - start < 15
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    try:
-        state = Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0]
-        return state != "Z"
-    except OSError:
-        return True
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="pid probe is POSIX-only")
 def test_timeout_kills_whole_process_tree(tmp_path: Path) -> None:
+    """The grandchild writes a heartbeat; after the timeout it must stop. (Probing its pid was
+    flaky on busy CI machines: pids get reused and killed processes linger as zombies.)"""
+    beat = tmp_path / "beat.txt"
+    grandchild = (
+        "import time, pathlib\n"
+        f"p = pathlib.Path({str(beat)!r})\n"
+        "n = 0\n"
+        "while True:\n"
+        "    n += 1; p.write_text(str(n)); time.sleep(0.05)\n"
+    )
     code = (
         "import subprocess, sys, time;"
-        "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);"
-        "print(c.pid, flush=True); time.sleep(60)"
+        f"subprocess.Popen([sys.executable, '-c', {grandchild!r}]); time.sleep(60)"
     )
-    res = run_argv([PY, "-c", code], cwd=tmp_path, env=build_child_env(), timeout=2)
+    res = run_argv([PY, "-c", code], cwd=tmp_path, env=build_child_env(), timeout=3)
     assert res.timed_out
-    child = int(res.stdout.decode().split()[0])
-    for _ in range(100):  # up to 10 s: a busy CI machine can be slow to clear a killed process
-        if not _alive(child):
-            break
-        time.sleep(0.1)
-    assert not _alive(child)
+    assert beat.exists(), "the grandchild never started"
+    time.sleep(1.0)  # let anything still running write again
+    first = beat.read_text()
+    time.sleep(1.5)
+    assert beat.read_text() == first, "the grandchild is still running after the timeout"
 
 
 def test_child_env_has_no_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
