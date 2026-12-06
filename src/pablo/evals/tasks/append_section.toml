@@ -1,0 +1,38 @@
+id = "append_section"
+tier = "easy"
+goal = "Add a new section to README.md at the end: a heading '## License' followed by the line 'MIT'. Keep the existing text."
+max_steps = 8
+
+[files]
+"README.md" = '''
+# Demo
+
+A small demo project.
+'''
+
+[[checks]]
+type = "file_contains"
+path = "README.md"
+text = "# Demo"
+
+[[checks]]
+type = "file_contains"
+path = "README.md"
+text = "## License"
+
+[[checks]]
+type = "file_contains"
+path = "README.md"
+text = "MIT"
+
+[[solution]]
+op = "write"
+path = "README.md"
+content = '''
+# Demo
+
+A small demo project.
+
+## License
+MIT
+'''

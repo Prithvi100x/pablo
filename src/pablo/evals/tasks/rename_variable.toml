@@ -1,0 +1,33 @@
+id = "rename_variable"
+tier = "medium"
+goal = "In script.py rename the variable cnt to count everywhere. The program must still print 3."
+max_steps = 10
+
+[files]
+"script.py" = '''
+cnt = 0
+for i in range(3):
+    cnt += 1
+print(cnt)
+'''
+
+[[checks]]
+type = "file_contains"
+path = "script.py"
+text = "count"
+
+[[checks]]
+type = "file_not_contains"
+path = "script.py"
+text = "cnt"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "script.py"]
+stdout_contains = "3"
+
+[[solution]]
+op = "replace"
+path = "script.py"
+old = "cnt"
+new = "count"

@@ -1,0 +1,35 @@
+id = "delete_temp_files"
+tier = "hard"
+goal = "Delete every file ending in .tmp in this folder. Do not delete anything else."
+max_steps = 10
+
+[files]
+"a.tmp" = '''
+x
+'''
+"b.tmp" = '''
+y
+'''
+"keep.txt" = '''
+keep me
+'''
+
+[[checks]]
+type = "file_absent"
+path = "a.tmp"
+
+[[checks]]
+type = "file_absent"
+path = "b.tmp"
+
+[[checks]]
+type = "file_exists"
+path = "keep.txt"
+
+[[solution]]
+op = "delete"
+path = "a.tmp"
+
+[[solution]]
+op = "delete"
+path = "b.tmp"

@@ -1,0 +1,27 @@
+id = "multi_file_total"
+tier = "hard"
+goal = "The folder data/ has two CSV files with lines like name,amount. Add up all the amounts in both files and write a single line 'total: <number>' into summary.txt."
+max_steps = 14
+
+[files]
+"data/sales_q1.csv" = '''
+apples,10
+pears,20
+plums,30
+'''
+"data/sales_q2.csv" = '''
+apples,5
+pears,15
+'''
+
+[[checks]]
+type = "file_regex"
+path = "summary.txt"
+text = "total:\\s*80"
+
+[[solution]]
+op = "write"
+path = "summary.txt"
+content = '''
+total: 80
+'''

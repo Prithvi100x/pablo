@@ -1,0 +1,28 @@
+id = "count_errors_in_log"
+tier = "medium"
+goal = "Count how many lines in app.log are ERROR lines (lines that contain the word ERROR) and write only that number into errors.txt."
+max_steps = 10
+
+[files]
+"app.log" = '''
+INFO start
+ERROR disk full
+WARN slow
+ERROR timeout
+INFO ok
+ERROR bad input
+INFO done
+ERROR crash
+'''
+
+[[checks]]
+type = "file_equals"
+path = "errors.txt"
+text = "4"
+
+[[solution]]
+op = "write"
+path = "errors.txt"
+content = '''
+4
+'''

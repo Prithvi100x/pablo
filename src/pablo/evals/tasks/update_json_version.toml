@@ -1,0 +1,19 @@
+id = "update_json_version"
+tier = "easy"
+goal = "In config.json change the value of version to 2.0.0 and keep every other value exactly as it is."
+max_steps = 8
+
+[files]
+"config.json" = '''
+{"name": "demo", "version": "1.0.0", "debug": false}
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", "import json,sys; d=json.load(open('config.json')); sys.exit(0 if d['version']=='2.0.0' and d['name']=='demo' and d['debug'] is False else 1)"]
+
+[[solution]]
+op = "replace"
+path = "config.json"
+old = "1.0.0"
+new = "2.0.0"

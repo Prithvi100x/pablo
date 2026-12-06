@@ -1,0 +1,16 @@
+id = "create_greeting"
+tier = "easy"
+goal = "Create a file named greeting.txt that contains exactly this text: Hello, Pablo!"
+max_steps = 6
+
+[[checks]]
+type = "file_equals"
+path = "greeting.txt"
+text = "Hello, Pablo!"
+
+[[solution]]
+op = "write"
+path = "greeting.txt"
+content = '''
+Hello, Pablo!
+'''

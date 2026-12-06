@@ -1,0 +1,39 @@
+id = "fix_failing_test"
+tier = "medium"
+goal = "The unit test in test_calc.py fails. Fix the bug in calc.py (not the test) so that the test passes."
+max_steps = 12
+
+[files]
+"calc.py" = '''
+def add(a, b):
+    return a - b
+'''
+"test_calc.py" = '''
+import unittest
+from calc import add
+
+
+class T(unittest.TestCase):
+    def test_add(self):
+        self.assertEqual(add(2, 3), 5)
+
+
+if __name__ == '__main__':
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+
+# Python 3.11 exits 0 when no test ran, so also prove the test itself is still there.
+[[checks]]
+type = "file_contains"
+path = "test_calc.py"
+text = "self.assertEqual(add(2, 3), 5)"
+
+[[solution]]
+op = "replace"
+path = "calc.py"
+old = "a - b"
+new = "a + b"

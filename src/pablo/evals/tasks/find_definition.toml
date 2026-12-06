@@ -1,0 +1,31 @@
+id = "find_definition"
+tier = "medium"
+goal = "Find which file defines the function parse_config and write its relative path (like src/name.py) into answer.txt."
+max_steps = 10
+
+[files]
+"src/main.py" = '''
+from loader import parse_config
+
+print(parse_config())
+'''
+"src/loader.py" = '''
+def parse_config():
+    return {'ok': True}
+'''
+"src/util.py" = '''
+def helper():
+    return 1
+'''
+
+[[checks]]
+type = "file_regex"
+path = "answer.txt"
+text = "src[/\\\\]loader\\.py"
+
+[[solution]]
+op = "write"
+path = "answer.txt"
+content = '''
+src/loader.py
+'''

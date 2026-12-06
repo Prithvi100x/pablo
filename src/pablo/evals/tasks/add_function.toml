@@ -1,0 +1,26 @@
+id = "add_function"
+tier = "medium"
+goal = "In math_utils.py add a function triple(x) that returns x multiplied by 3. Keep the existing function."
+max_steps = 10
+
+[files]
+"math_utils.py" = '''
+def double(x):
+    return x * 2
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", "from math_utils import double, triple; assert triple(3) == 9 and double(2) == 4"]
+
+[[solution]]
+op = "write"
+path = "math_utils.py"
+content = '''
+def double(x):
+    return x * 2
+
+
+def triple(x):
+    return x * 3
+'''

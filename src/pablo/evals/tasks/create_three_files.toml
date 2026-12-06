@@ -1,0 +1,40 @@
+id = "create_three_files"
+tier = "medium"
+goal = "Create three files: a.txt containing the word one, b.txt containing the word two, and c.txt containing the word three."
+max_steps = 12
+
+[[checks]]
+type = "file_equals"
+path = "a.txt"
+text = "one"
+
+[[checks]]
+type = "file_equals"
+path = "b.txt"
+text = "two"
+
+[[checks]]
+type = "file_equals"
+path = "c.txt"
+text = "three"
+
+[[solution]]
+op = "write"
+path = "a.txt"
+content = '''
+one
+'''
+
+[[solution]]
+op = "write"
+path = "b.txt"
+content = '''
+two
+'''
+
+[[solution]]
+op = "write"
+path = "c.txt"
+content = '''
+three
+'''

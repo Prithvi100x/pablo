@@ -1,0 +1,17 @@
+# Example profile for a MacBook Air M5 (16 GB). Replace `model` with the name shown by
+# `pablo doctor`. Better: run `pablo calibrate --model <name>` and let it write this for you.
+#
+# tool_protocol: native = the model's own tool calling
+#                json   = constrained JSON (the server forces a valid tool call)
+#                text   = ACTION/ARGS lines, for models with no tool support
+# summarizer:    extractive (default, deterministic) or model
+[qwen-7b-m5]
+endpoint = "http://localhost:11434/v1"
+model = "REPLACE_WITH_PULLED_MODEL_NAME"
+context_window = 16384
+working_context = 12000
+tool_protocol = "native"
+temperature = 0.2
+max_parallel_tools = 1
+max_concurrent_agents = 1
+summarizer = "extractive"

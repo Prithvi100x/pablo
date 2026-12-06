@@ -1,0 +1,20 @@
+id = "fix_typo"
+tier = "easy"
+goal = "The file note.txt has a typo: 'teh'. Fix it so the sentence is spelled correctly."
+max_steps = 8
+
+[files]
+"note.txt" = '''
+teh quick brown fox
+'''
+
+[[checks]]
+type = "file_equals"
+path = "note.txt"
+text = "the quick brown fox"
+
+[[solution]]
+op = "replace"
+path = "note.txt"
+old = "teh"
+new = "the"

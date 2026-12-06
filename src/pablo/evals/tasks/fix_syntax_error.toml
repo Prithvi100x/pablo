@@ -1,0 +1,24 @@
+id = "fix_syntax_error"
+tier = "medium"
+goal = "Running broken.py fails with a syntax error. Fix it so that it prints: Hello Pablo"
+max_steps = 10
+
+[files]
+"broken.py" = '''
+def greet(name)
+    print("Hello", name)
+
+
+greet("Pablo")
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "broken.py"]
+stdout_contains = "Hello Pablo"
+
+[[solution]]
+op = "replace"
+path = "broken.py"
+old = "greet(name)"
+new = "greet(name):"

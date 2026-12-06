@@ -1,0 +1,42 @@
+id = "rename_function_across_files"
+tier = "hard"
+goal = "Rename the function fetch to load_item in utils.py and in main.py. Running main.py must still print item-2."
+max_steps = 14
+
+[files]
+"utils.py" = '''
+def fetch(x):
+    return f"item-{x}"
+'''
+"main.py" = '''
+from utils import fetch
+
+print(fetch(2))
+'''
+
+[[checks]]
+type = "file_not_contains"
+path = "utils.py"
+text = "fetch"
+
+[[checks]]
+type = "file_not_contains"
+path = "main.py"
+text = "fetch"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "main.py"]
+stdout_contains = "item-2"
+
+[[solution]]
+op = "replace"
+path = "utils.py"
+old = "fetch"
+new = "load_item"
+
+[[solution]]
+op = "replace"
+path = "main.py"
+old = "fetch"
+new = "load_item"

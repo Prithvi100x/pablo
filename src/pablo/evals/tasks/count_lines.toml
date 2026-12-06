@@ -1,0 +1,27 @@
+id = "count_lines"
+tier = "easy"
+goal = "Count the lines in data.txt and write only that number into a new file named answer.txt."
+max_steps = 8
+
+[files]
+"data.txt" = '''
+a
+b
+c
+d
+e
+f
+g
+'''
+
+[[checks]]
+type = "file_equals"
+path = "answer.txt"
+text = "7"
+
+[[solution]]
+op = "write"
+path = "answer.txt"
+content = '''
+7
+'''
