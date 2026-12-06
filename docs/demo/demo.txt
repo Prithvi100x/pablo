@@ -1,0 +1,22 @@
+$ pablo run "Make the tests pass." -m qwen3:4b-instruct --mode auto-edit --verify
+pablo · qwen3:4b-instruct · native · mode auto-edit · ~/stats-demo
+╭─ approval needed ────────────────────────────────────────────────────────────────────────╮
+│  HIGH  runs a command                                                                    │
+│ run the project's tests: "python3" -m unittest -q                                        │
+│ Why: Pablo found tests here and wants to run them to check the work before accepting     │
+│ that it is done                                                                          │
+│                                                                                          │
+│ "python3" -m unittest -q                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯
+● check: "python3" -m unittest -q (found in the project) · at the start: 1 passed, 2 failed
+✓ first draft (one reply): passed · 1 passed, 2 failed → 3 passed, 0 failed · stats.py
+overall check `"python3" -m unittest -q` passed
+╭─ ✓ done ─────────────────────────────────────────────────────────────────────────────────╮
+│ The first draft (one reply) passed `"python3" -m unittest -q`. Changed: stats.py.        │
+│                                                                                          │
+│ 1 step · 3.4s · 382 tokens                                                               │
+│                                                                                          │
+│ changed   stats.py                                                                       │
+│ verified  the check passed                                                               │
+│           session r_20261206_191843_cf39                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────╯

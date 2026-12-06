@@ -1,0 +1,18 @@
+pablo · qwen3:4b · native · mode plan · /tmp/pablo-demo-c9a4nqpk
+▶ list_dir  path=.
+  ✓ 2 lines
+    calc.py
+    test_calc.py
+▶ list_dir  path=.
+  ✓ 2 lines
+    calc.py
+    test_calc.py
+▶ list_dir  path=.
+  ✓ 2 lines
+    calc.py
+    test_calc.py
+✗ Stopped: the model was going in circles
+  Why  the same call was repeated 3 times
+  Next → Name the exact file or command in your task.
+       → pablo calibrate -m <model> finds the tool format your model handles best.
+3 steps · 0.0s · 60 tokens

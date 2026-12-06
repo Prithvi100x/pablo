@@ -1,0 +1,18 @@
+| pablo 0.3.0 | multi-agent harness for small local models
+
+== Ready ==
+Model server  x not reachable  start Ollama, then run: pablo
+              doctor                                        
+Workspace     /Users/you/project                            
+Git           * found | snapshots and undo available        
+Sessions      none yet                                      
+Agents        one agent; /team plans, works and verifies in 
+              turn                                          
+
+Try
+pablo chat -m <model>       talk to it; type /help inside   
+pablo run "add a test"      do one task, then exit          
+pablo check                 test Pablo on this computer     
+pablo calibrate -m <model>  find the best settings for your 
+                            model                           
+pablo --help                every command                   

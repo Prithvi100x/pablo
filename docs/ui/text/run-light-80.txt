@@ -1,0 +1,50 @@
+pablo · qwen3:4b · native · mode ask · /tmp/pablo-demo-cbqgh_tc
+▶ list_dir  path=.
+  ✓ 2 lines
+    calc.py
+    test_calc.py
+▶ read_file  path=calc.py
+  ✓ 3 lines
+        1       def add(a, b):
+        2           return a - b
+    … 1 more line
+▶ edit_file  path=calc.py  old=a - b  new=a + b
+╭─ approval needed ────────────────────────────────────────────────────────────╮
+│  MEDIUM  changes files                                                       │
+│ edit_file calc.py                                                            │
+│ Why: this changes a file                                                     │
+│                                                                              │
+│ --- a/calc.py                                                                │
+│ +++ b/calc.py                                                                │
+│ @@ -1,3 +1,3 @@                                                              │
+│  def add(a, b):                                                              │
+│ -    return a - b                                                            │
+│ +    return a + b                                                            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ✓ 8 lines
+    Edited calc.py
+    --- a/calc.py
+    … 6 more lines
+▶ run_command  command=python3 -c "from calc import add; print(add(2, 3))"
+╭─ approval needed ────────────────────────────────────────────────────────────╮
+│  HIGH  runs a command                                                        │
+│ run: python3 -c "from calc import add; print(add(2, 3))"                     │
+│ Why: 'python3' is not on the read-only allowlist                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ✓ 2 lines
+    exit_code: 0
+    5
+╭─ ✓ done ─────────────────────────────────────────────────────────────────────╮
+│ Fixed add(): it subtracted instead of adding. add(2, 3) now returns 5.       │
+│                                                                              │
+│ 5 steps · 0.1s · 100 tokens   ctx ████░░░░░░░░ 31%                           │
+│                                                                              │
+│ changed   calc.py                                                            │
+│ verified  not checked. Add --team --check "<cmd>" to verify                  │
+│           session r_20261205_212522_05cb                                     │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+⠋ Thinking · Step 1/30 · 3.7s · 0 tokens · ctx 26% · Ctrl+C to stop
+⠙ Running list_dir · Step 1/30 · 7.4s · 0 tokens · ctx 26% · Ctrl+C to stop
+⠹ Thinking · Step 2/30 · 11s · 20 tokens · ctx 26% · Ctrl+C to stop
+⠸ Running read_file · Step 2/30 · 15s · 20 tokens · ctx 26% · Ctrl+C to stop

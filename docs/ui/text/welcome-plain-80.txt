@@ -1,0 +1,20 @@
+ ____   _    ____  _     ___  
+|  _ \ / \  | __ )| |   / _ \ 
+| |_) / _ \ |  _ \| |  | | | |
+|  __/ ___ \| |_) | |__| |_| |
+|_|  /_/   \_\____/|____\___/ 
+v0.3.0 | multi-agent harness for small local models
+
+== Ready ==
+Model server  * reachable | 2 models (qwen3:4b, llama3.1:8b)    
+Workspace     /home/claude/pablo                                
+Git           * found | snapshots and undo available            
+Sessions      none yet                                          
+Agents        one agent; /team plans, works and verifies in turn
+
+Try
+pablo chat -m qwen3:4b       talk to it; type /help inside        
+pablo run "add a test"       do one task, then exit               
+pablo check                  test Pablo on this computer          
+pablo calibrate -m qwen3:4b  find the best settings for your model
+pablo --help                 every command                        
