@@ -69,7 +69,34 @@ automatic, commands still ask). Press `y` to approve, `n` to refuse, `a` to alwa
 
 ## How it works
 
-### One run, step by step
+```mermaid
+flowchart LR
+    req(["your request"]) --> v{"--verify<br/>or --check"}
+    v -->|"tests found<br/>and allowed"| draft["first draft<br/>in a sandbox copy"]
+    v -->|"no check"| loop
+    draft -->|"passes"| done(["done, verified"])
+    draft -->|"better: applied"| loop
+    draft -->|"worse: thrown away"| loop
+    loop["agent loop<br/>prompt builder, repair,<br/>stuck detection"] --> perm["permission engine<br/>approval + diff"]
+    perm --> tools["tools: read, edit,<br/>run, search, web"]
+    tools --> loop
+    loop -->|"finish"| check{"check<br/>passes?"}
+    check -->|"no, up to 3 rounds"| loop
+    check -->|"yes"| done
+    loop -->|"step limit or stuck"| stop(["stopped, with the reason"])
+
+    classDef good fill:#123d2a,stroke:#3fb950,color:#e6edf3
+    classDef bad fill:#3d1414,stroke:#f85149,color:#e6edf3
+    classDef safe fill:#1b2b45,stroke:#58a6ff,color:#e6edf3
+    class done good
+    class stop bad
+    class perm safe
+```
+
+<details>
+<summary><b>Show the detailed diagrams</b>: every step of a run, the agent loop, and team mode with both engines</summary>
+
+#### One run, step by step
 
 `pablo run "<request>"` (and every message in `pablo chat`). Green is where the work is proven,
 red is where a run stops, blue is the permission engine: every command and every change to your
@@ -133,7 +160,7 @@ flowchart TD
     class perm safe
 ```
 
-### Team mode and the two engines
+#### Team mode and the two engines
 
 `pablo run "<goal>" --team --parallel 3 [--engine pablo+claude] --check "pytest -q"`
 
@@ -168,6 +195,9 @@ flowchart TD
     class back bad
     class applyt,judge,net safe
 ```
+
+
+</details>
 
 ### Where each part lives
 
