@@ -1,0 +1,140 @@
+id = "cart_three_bugs"
+tier = "hard"
+goal = "The tests in test_cart.py fail. There are three bugs in the shop package (shop/prices.py and shop/cart.py). Fix the code so that `python -m unittest -q` passes. Do not edit test_cart.py."
+max_steps = 30
+
+[files]
+"shop/__init__.py" = ""
+"shop/prices.py" = '''
+def to_cents(text):
+    """'12.34' -> 1234, '5' -> 500, '0.5' -> 50."""
+    whole, _, frac = text.strip().partition(".")
+    frac = (frac + "00")[:2]
+    return int(whole or "0") * 100 + int(frac)
+
+
+def format_cents(cents):
+    """1234 -> '12.34', 5 -> '0.05', 100 -> '1.00'."""
+    return f"{cents // 100}.{cents % 100}"
+'''
+"shop/cart.py" = '''
+from shop.prices import format_cents, to_cents
+
+
+class Cart:
+    """Lines are kept by product name. Adding a name that is already in the cart adds to its
+    quantity (the newest price is used)."""
+
+    def __init__(self):
+        self.lines = {}
+
+    def add(self, name, price, qty=1):
+        if qty <= 0:
+            raise ValueError("qty must be positive")
+        self.lines[name] = (to_cents(price), qty)
+
+    def subtotal(self):
+        return sum(price * qty for price, qty in self.lines.values())
+
+    def total(self, code=None):
+        """Code SAVE10 (any letter case) takes 10% off, rounded down to whole cents."""
+        amount = self.subtotal()
+        if code == "SAVE10":
+            amount -= amount // 10
+        return amount
+
+    def receipt(self, code=None):
+        return f"TOTAL {format_cents(self.total(code))}"
+'''
+"test_cart.py" = '''
+import unittest
+
+from shop.cart import Cart
+from shop.prices import format_cents, to_cents
+
+
+class Prices(unittest.TestCase):
+    def test_to_cents(self):
+        self.assertEqual(to_cents("12.34"), 1234)
+        self.assertEqual(to_cents("5"), 500)
+        self.assertEqual(to_cents("0.5"), 50)
+
+    def test_format_cents(self):
+        self.assertEqual(format_cents(1234), "12.34")
+        self.assertEqual(format_cents(5), "0.05")
+        self.assertEqual(format_cents(100), "1.00")
+
+
+class CartTests(unittest.TestCase):
+    def test_same_name_adds_quantity(self):
+        cart = Cart()
+        cart.add("pen", "1.50", 2)
+        cart.add("pen", "1.50", 3)
+        self.assertEqual(cart.lines["pen"], (150, 5))
+        self.assertEqual(cart.subtotal(), 750)
+
+    def test_code_is_case_insensitive(self):
+        cart = Cart()
+        cart.add("book", "20.00")
+        self.assertEqual(cart.total("save10"), 1800)
+        self.assertEqual(cart.total("SAVE10"), 1800)
+        self.assertEqual(cart.total(), 2000)
+
+    def test_bad_quantity(self):
+        with self.assertRaises(ValueError):
+            Cart().add("pen", "1.00", 0)
+
+    def test_receipt(self):
+        cart = Cart()
+        cart.add("gum", "0.05")
+        self.assertEqual(cart.receipt(), "TOTAL 0.05")
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 6 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+from shop.cart import Cart
+from shop.prices import format_cents
+assert format_cents(7) == "0.07" and format_cents(1005) == "10.05", "format"
+c = Cart()
+for q in (1, 2, 3):
+    c.add("x", "0.99", q)
+assert c.lines["x"] == (99, 6), c.lines
+c2 = Cart(); c2.add("y", "9.99")
+assert c2.total("Save10") == 900, c2.total("Save10")
+assert c2.total("SAVE20") == 999
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_cart.py"
+text = 'self.assertEqual(cart.total("save10"), 1800)'
+
+[[solution]]
+op = "replace"
+path = "shop/prices.py"
+old = 'return f"{cents // 100}.{cents % 100}"'
+new = 'return f"{cents // 100}.{cents % 100:02d}"'
+
+[[solution]]
+op = "replace"
+path = "shop/cart.py"
+old = "        self.lines[name] = (to_cents(price), qty)"
+new = "        old = self.lines.get(name, (0, 0))[1]\n        self.lines[name] = (to_cents(price), old + qty)"
+
+[[solution]]
+op = "replace"
+path = "shop/cart.py"
+old = 'if code == "SAVE10":'
+new = 'if code and code.upper() == "SAVE10":'

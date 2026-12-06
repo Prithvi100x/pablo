@@ -1,0 +1,119 @@
+id = "mutable_defaults"
+tier = "medium"
+goal = "The tests in test_inbox.py fail: results leak from one call or object to the next. Find and fix the cause in inbox.py (every function and class in it) so that `python -m unittest -q` passes. Keep the same function signatures and behaviour otherwise. Do not edit test_inbox.py."
+max_steps = 25
+
+[files]
+"inbox.py" = '''
+def add_tag(tag, tags=[]):
+    """Add tag to tags and return the list. A list passed in is changed and returned."""
+    tags.append(tag)
+    return tags
+
+
+class Inbox:
+    """Messages for one person. A list passed in is used as the inbox itself."""
+
+    def __init__(self, messages=[]):
+        self.messages = messages
+
+    def receive(self, msg):
+        self.messages.append(msg)
+        return len(self.messages)
+
+
+def merge_settings(overrides, defaults={"theme": "light", "size": 12}):
+    """The defaults updated with overrides, as a new dict. Neither argument is changed."""
+    defaults.update(overrides)
+    return defaults
+'''
+"test_inbox.py" = '''
+import unittest
+
+from inbox import Inbox, add_tag, merge_settings
+
+
+class Leaks(unittest.TestCase):
+    def test_add_tag_fresh_each_time(self):
+        self.assertEqual(add_tag("a"), ["a"])
+        self.assertEqual(add_tag("b"), ["b"])
+
+    def test_add_tag_uses_given_list(self):
+        mine = ["x"]
+        self.assertIs(add_tag("y", mine), mine)
+        self.assertEqual(mine, ["x", "y"])
+
+    def test_inboxes_are_separate(self):
+        first, second = Inbox(), Inbox()
+        first.receive("hi")
+        self.assertEqual(second.messages, [])
+        self.assertEqual(second.receive("yo"), 1)
+
+    def test_merge_settings(self):
+        self.assertEqual(merge_settings({"size": 14}), {"theme": "light", "size": 14})
+        self.assertEqual(merge_settings({}), {"theme": "light", "size": 12})
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 4 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+import inspect
+from inbox import Inbox, add_tag, merge_settings
+shared = []
+box = Inbox(shared)
+box.receive("m")
+assert shared == ["m"], "a given list must be used as the inbox"
+assert Inbox().messages == [] and Inbox().messages is not Inbox().messages
+over = {"theme": "dark"}
+assert merge_settings(over) == {"theme": "dark", "size": 12}
+assert over == {"theme": "dark"}, "overrides changed"
+custom = {"theme": "light", "size": 9}
+assert merge_settings({"size": 1}, custom) == {"theme": "light", "size": 1}
+assert custom == {"theme": "light", "size": 9}, "defaults argument changed"
+assert merge_settings({}) == {"theme": "light", "size": 12}
+assert list(inspect.signature(merge_settings).parameters) == ["overrides", "defaults"]
+assert list(inspect.signature(add_tag).parameters) == ["tag", "tags"]
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_inbox.py"
+text = 'self.assertEqual(merge_settings({}), {"theme": "light", "size": 12})'
+
+[[solution]]
+op = "write"
+path = "inbox.py"
+content = '''
+def add_tag(tag, tags=None):
+    if tags is None:
+        tags = []
+    tags.append(tag)
+    return tags
+
+
+class Inbox:
+    def __init__(self, messages=None):
+        self.messages = [] if messages is None else messages
+
+    def receive(self, msg):
+        self.messages.append(msg)
+        return len(self.messages)
+
+
+def merge_settings(overrides, defaults=None):
+    base = {"theme": "light", "size": 12} if defaults is None else defaults
+    merged = dict(base)
+    merged.update(overrides)
+    return merged
+'''

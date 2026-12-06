@@ -1,0 +1,117 @@
+id = "csv_report"
+tier = "hard"
+goal = '''Create report.py with two things. (1) A function build_report(csv_path) that reads a sales CSV (columns: region, product, units, unit_price; first line is the header) and returns a dict {region: {"units": total units (int), "revenue": total units * unit_price, rounded to 2 decimals (float)}}. Region names are stripped of spaces and title-cased ("north " and "North" are the same region "North"). Skip blank lines and rows whose units is not a whole number. (2) When run as `python report.py sales.csv out.json` it writes the report as JSON (sorted keys, indent 2). Make `python -m unittest -q` pass. Do not edit test_report.py or sales.csv.'''
+max_steps = 30
+
+[files]
+"sales.csv" = '''
+region,product,units,unit_price
+north,widget,3,2.50
+North ,gadget,1,10.00
+south,widget,2,2.50
+
+south,gizmo,x,4.00
+EAST,widget,4,2.25
+south,gadget,5,10.00
+'''
+"test_report.py" = '''
+import json
+import subprocess
+import sys
+import unittest
+
+from report import build_report
+
+EXPECTED = {
+    "East": {"units": 4, "revenue": 9.0},
+    "North": {"units": 4, "revenue": 17.5},
+    "South": {"units": 7, "revenue": 55.0},
+}
+
+
+class Report(unittest.TestCase):
+    def test_build_report(self):
+        self.assertEqual(build_report("sales.csv"), EXPECTED)
+
+    def test_types(self):
+        north = build_report("sales.csv")["North"]
+        self.assertIsInstance(north["units"], int)
+        self.assertIsInstance(north["revenue"], float)
+
+    def test_command_line(self):
+        subprocess.run([sys.executable, "report.py", "sales.csv", "out.json"], check=True)
+        with open("out.json", encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), EXPECTED)
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 3 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+import json, os, subprocess, sys, tempfile
+from report import build_report
+d = tempfile.mkdtemp()
+p = os.path.join(d, "s.csv")
+with open(p, "w") as fh:
+    fh.write("region,product,units,unit_price\nwest,a,2,1.105\n  West,b,1,0.10\n\nwest,c,1.5,3\nnorth east,d,10,0.5\n")
+r = build_report(p)
+assert r == {"West": {"units": 3, "revenue": 2.31}, "North East": {"units": 10, "revenue": 5.0}}, r
+out = os.path.join(d, "o.json")
+subprocess.run([sys.executable, "report.py", p, out], check=True)
+text = open(out).read()
+assert json.loads(text) == r and text.index("North East") < text.index("West"), text
+assert '\n  "' in text, "not indented by 2"
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_report.py"
+text = '"South": {"units": 7, "revenue": 55.0},'
+
+[[checks]]
+type = "file_contains"
+path = "sales.csv"
+text = "south,gizmo,x,4.00"
+
+[[solution]]
+op = "write"
+path = "report.py"
+content = '''
+import csv
+import json
+import sys
+
+
+def build_report(csv_path):
+    report = {}
+    with open(csv_path, newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            if not row or not row.get("region"):
+                continue
+            try:
+                units = int(row["units"])
+            except (TypeError, ValueError):
+                continue
+            region = row["region"].strip().title()
+            entry = report.setdefault(region, {"units": 0, "revenue": 0.0})
+            entry["units"] += units
+            entry["revenue"] += units * float(row["unit_price"])
+    for entry in report.values():
+        entry["revenue"] = round(entry["revenue"], 2)
+    return report
+
+
+if __name__ == "__main__":
+    with open(sys.argv[2], "w", encoding="utf-8") as out:
+        json.dump(build_report(sys.argv[1]), out, sort_keys=True, indent=2)
+'''

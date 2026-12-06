@@ -1,0 +1,125 @@
+id = "rename_across_files"
+tier = "hard"
+goal = "Rename the function calc_area to rectangle_area everywhere: its definition, every import and every caller, in all files. Do not keep the old name anywhere (no alias). Then `python -m unittest -q` must pass and `python cli.py 3 4` must still print the area. Do not edit test_geometry.py."
+max_steps = 30
+
+[files]
+"geometry/__init__.py" = '''
+from geometry.shapes import calc_area, perimeter
+
+__all__ = ["calc_area", "perimeter"]
+'''
+"geometry/shapes.py" = '''
+def calc_area(width, height):
+    """Area of a width x height rectangle. Negative sizes raise ValueError."""
+    if width < 0 or height < 0:
+        raise ValueError("negative size")
+    return width * height
+
+
+def perimeter(width, height):
+    return 2 * (width + height)
+
+
+def square_area(side):
+    return calc_area(side, side)
+'''
+"report.py" = '''
+from geometry import calc_area, perimeter
+
+
+def describe(width, height):
+    return f"{width}x{height}: area {calc_area(width, height)}, perimeter {perimeter(width, height)}"
+'''
+"cli.py" = '''
+import sys
+
+import geometry
+
+
+def main(argv):
+    width, height = (int(x) for x in argv[1:3])
+    print(geometry.calc_area(width, height))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
+'''
+"test_geometry.py" = '''
+import unittest
+
+from geometry import perimeter, rectangle_area
+from geometry.shapes import square_area
+from report import describe
+
+
+class Geometry(unittest.TestCase):
+    def test_area(self):
+        self.assertEqual(rectangle_area(3, 4), 12)
+        with self.assertRaises(ValueError):
+            rectangle_area(-1, 2)
+
+    def test_square(self):
+        self.assertEqual(square_area(5), 25)
+
+    def test_report(self):
+        self.assertEqual(describe(2, 3), "2x3: area 6, perimeter 10")
+        self.assertEqual(perimeter(1, 1), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 3 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "cli.py", "6", "7"]
+stdout_contains = "42"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+import pathlib
+import geometry
+assert not hasattr(geometry, "calc_area"), "old name still exported"
+assert geometry.__all__ == ["rectangle_area", "perimeter"] or set(geometry.__all__) == {"rectangle_area", "perimeter"}
+left = [str(p) for p in pathlib.Path(".").rglob("*.py") if "calc_area" in p.read_text()]
+assert not left, left
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_geometry.py"
+text = "from geometry import perimeter, rectangle_area"
+
+[[solution]]
+op = "replace"
+path = "geometry/__init__.py"
+old = "calc_area"
+new = "rectangle_area"
+
+[[solution]]
+op = "replace"
+path = "geometry/shapes.py"
+old = "calc_area"
+new = "rectangle_area"
+
+[[solution]]
+op = "replace"
+path = "report.py"
+old = "calc_area"
+new = "rectangle_area"
+
+[[solution]]
+op = "replace"
+path = "cli.py"
+old = "calc_area"
+new = "rectangle_area"

@@ -1,0 +1,150 @@
+id = "lru_cache"
+tier = "medium"
+goal = "Implement the LRUCache class in lru.py as its docstring describes, so that `python -m unittest -q` passes. Do not edit test_lru.py."
+max_steps = 25
+
+[files]
+"lru.py" = '''
+class LRUCache:
+    """A least-recently-used cache.
+
+    LRUCache(capacity): capacity must be an int >= 1, otherwise raise ValueError.
+    get(key, default=None): the value for key (and key becomes the most recently used),
+        or default when key is missing (then nothing changes).
+    put(key, value): insert or update key; key becomes the most recently used. When the cache
+        then holds more than capacity keys, remove the least recently used one.
+    len(cache): the number of keys.
+    keys(): a list of keys from least to most recently used.
+    """
+
+    def __init__(self, capacity):
+        raise NotImplementedError
+
+    def get(self, key, default=None):
+        raise NotImplementedError
+
+    def put(self, key, value):
+        raise NotImplementedError
+
+    def __len__(self):
+        raise NotImplementedError
+
+    def keys(self):
+        raise NotImplementedError
+'''
+"test_lru.py" = '''
+import unittest
+
+from lru import LRUCache
+
+
+class LRU(unittest.TestCase):
+    def test_bad_capacity(self):
+        for bad in (0, -1):
+            with self.assertRaises(ValueError):
+                LRUCache(bad)
+
+    def test_put_get(self):
+        c = LRUCache(2)
+        c.put("a", 1)
+        self.assertEqual(c.get("a"), 1)
+        self.assertIsNone(c.get("zzz"))
+        self.assertEqual(c.get("zzz", 7), 7)
+
+    def test_evicts_least_recently_used(self):
+        c = LRUCache(2)
+        c.put("a", 1)
+        c.put("b", 2)
+        c.get("a")
+        c.put("c", 3)
+        self.assertIsNone(c.get("b"))
+        self.assertEqual(c.keys(), ["a", "c"])
+        self.assertEqual(len(c), 2)
+
+    def test_update_moves_to_most_recent(self):
+        c = LRUCache(2)
+        c.put("a", 1)
+        c.put("b", 2)
+        c.put("a", 10)
+        c.put("c", 3)
+        self.assertEqual(c.keys(), ["a", "c"])
+        self.assertEqual(c.get("a"), 10)
+
+    def test_missing_get_changes_nothing(self):
+        c = LRUCache(3)
+        c.put("x", 1)
+        c.put("y", 2)
+        c.get("nope")
+        self.assertEqual(c.keys(), ["x", "y"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 5 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+from lru import LRUCache
+c = LRUCache(1)
+c.put(1, "a"); c.put(2, "b")
+assert c.keys() == [2] and c.get(1) is None and len(c) == 1
+c = LRUCache(3)
+for k in "abc":
+    c.put(k, k.upper())
+c.get("a"); c.get("b"); c.put("d", "D")
+assert c.keys() == ["a", "b", "d"], c.keys()
+c.put("b", "B2")
+assert c.keys() == ["a", "d", "b"] and c.get("b") == "B2"
+try:
+    LRUCache(0)
+except ValueError:
+    pass
+else:
+    raise AssertionError("capacity 0 accepted")
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_lru.py"
+text = 'self.assertEqual(c.keys(), ["a", "c"])'
+
+[[solution]]
+op = "write"
+path = "lru.py"
+content = '''
+from collections import OrderedDict
+
+
+class LRUCache:
+    def __init__(self, capacity):
+        if not isinstance(capacity, int) or capacity < 1:
+            raise ValueError("capacity must be >= 1")
+        self.capacity = capacity
+        self._data = OrderedDict()
+
+    def get(self, key, default=None):
+        if key not in self._data:
+            return default
+        self._data.move_to_end(key)
+        return self._data[key]
+
+    def put(self, key, value):
+        self._data[key] = value
+        self._data.move_to_end(key)
+        while len(self._data) > self.capacity:
+            self._data.popitem(last=False)
+
+    def __len__(self):
+        return len(self._data)
+
+    def keys(self):
+        return list(self._data)
+'''

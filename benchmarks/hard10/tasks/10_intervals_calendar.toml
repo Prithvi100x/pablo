@@ -1,0 +1,154 @@
+id = "intervals_calendar"
+tier = "hard"
+goal = "Implement merge in intervals.py, then use it in calendar_app.py: fix busy_blocks and implement free_slots as their docstrings describe. Make `python -m unittest -q` pass (both test files). Do not edit test_intervals.py or test_calendar.py."
+max_steps = 30
+
+[files]
+"intervals.py" = '''
+def merge(intervals):
+    """Merge (start, end) pairs: a sorted list of tuples in which overlapping or touching
+    pairs are joined, e.g. [(5, 7), (1, 3), (3, 4)] -> [(1, 4), (5, 7)].
+    The input is not changed. A pair with start > end raises ValueError."""
+    raise NotImplementedError
+'''
+"calendar_app.py" = '''
+from intervals import merge
+
+
+def busy_blocks(meetings):
+    """Meetings are (start, end) in minutes. Overlapping or touching meetings form one block.
+    Returns the blocks in time order."""
+    return sorted(meetings)
+
+
+def free_slots(meetings, day_start, day_end):
+    """The (start, end) gaps between day_start and day_end that no meeting covers, in time
+    order. Meetings are clipped to the day; meetings outside the day are ignored."""
+    raise NotImplementedError
+'''
+"test_intervals.py" = '''
+import unittest
+
+from intervals import merge
+
+
+class Merge(unittest.TestCase):
+    def test_merge(self):
+        self.assertEqual(merge([(5, 7), (1, 3), (3, 4)]), [(1, 4), (5, 7)])
+        self.assertEqual(merge([(1, 10), (2, 3)]), [(1, 10)])
+        self.assertEqual(merge([]), [])
+
+    def test_input_unchanged(self):
+        data = [(3, 4), (1, 2)]
+        merge(data)
+        self.assertEqual(data, [(3, 4), (1, 2)])
+
+    def test_bad_pair(self):
+        with self.assertRaises(ValueError):
+            merge([(1, 2), (5, 4)])
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+"test_calendar.py" = '''
+import unittest
+
+from calendar_app import busy_blocks, free_slots
+
+DAY = (540, 1020)  # 9:00 to 17:00
+
+
+class Calendar(unittest.TestCase):
+    def test_busy_blocks(self):
+        self.assertEqual(busy_blocks([(600, 660), (630, 700), (700, 720)]), [(600, 720)])
+
+    def test_free_slots(self):
+        meetings = [(600, 660), (630, 700), (800, 830)]
+        self.assertEqual(free_slots(meetings, *DAY), [(540, 600), (700, 800), (830, 1020)])
+
+    def test_clipped_to_the_day(self):
+        meetings = [(480, 570), (1000, 1100), (1100, 1200)]
+        self.assertEqual(free_slots(meetings, *DAY), [(570, 1000)])
+
+    def test_empty_day(self):
+        self.assertEqual(free_slots([], *DAY), [DAY])
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 7 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+from calendar_app import busy_blocks, free_slots
+from intervals import merge
+assert merge([(2, 2), (2, 3)]) == [(2, 3)]
+assert merge([(8, 9), (1, 2), (4, 6), (5, 8)]) == [(1, 2), (4, 9)]
+assert busy_blocks([(10, 20), (30, 40)]) == [(10, 20), (30, 40)]
+assert free_slots([(0, 100)], 10, 50) == []
+assert free_slots([(10, 20)], 10, 20) == []
+assert free_slots([(15, 25), (40, 45)], 10, 50) == [(10, 15), (25, 40), (45, 50)]
+assert free_slots([(60, 70)], 10, 50) == [(10, 50)]
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_calendar.py"
+text = "self.assertEqual(free_slots(meetings, *DAY), [(540, 600), (700, 800), (830, 1020)])"
+
+[[checks]]
+type = "file_contains"
+path = "test_intervals.py"
+text = "self.assertEqual(merge([(5, 7), (1, 3), (3, 4)]), [(1, 4), (5, 7)])"
+
+[[solution]]
+op = "write"
+path = "intervals.py"
+content = '''
+def merge(intervals):
+    for start, end in intervals:
+        if start > end:
+            raise ValueError(f"bad interval ({start}, {end})")
+    out = []
+    for start, end in sorted(intervals):
+        if out and start <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+        else:
+            out.append((start, end))
+    return out
+'''
+
+[[solution]]
+op = "write"
+path = "calendar_app.py"
+content = '''
+from intervals import merge
+
+
+def busy_blocks(meetings):
+    return merge(meetings)
+
+
+def free_slots(meetings, day_start, day_end):
+    slots = []
+    cursor = day_start
+    for start, end in busy_blocks(meetings):
+        start, end = max(start, day_start), min(end, day_end)
+        if end <= start:
+            continue
+        if start > cursor:
+            slots.append((cursor, start))
+        cursor = max(cursor, end)
+    if cursor < day_end:
+        slots.append((cursor, day_end))
+    return slots
+'''

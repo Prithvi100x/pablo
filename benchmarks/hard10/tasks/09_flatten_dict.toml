@@ -1,0 +1,100 @@
+id = "flatten_dict"
+tier = "medium"
+goal = "flatten and unflatten in flat.py have bugs; their docstrings say what they must do. Fix flat.py so that `python -m unittest -q` passes. Do not edit test_flat.py."
+max_steps = 25
+
+[files]
+"flat.py" = '''
+def flatten(data, prefix=""):
+    """Nested dicts to one level with dotted keys:
+    {"a": {"b": 1}, "c": 2} -> {"a.b": 1, "c": 2}.
+    Keys become strings (1 -> "1"). Lists and other values are kept as they are. An empty
+    nested dict is kept as the value {}. The input is not changed."""
+    out = {}
+    for key, value in data.items():
+        name = prefix + key
+        if isinstance(value, dict):
+            out.update(flatten(value, name))
+        else:
+            out[name] = value
+    return out
+
+
+def unflatten(flat):
+    """The reverse of flatten: {"a.b": 1, "c": 2} -> {"a": {"b": 1}, "c": 2}."""
+    out = {}
+    for key, value in flat.items():
+        parts = key.split(".")
+        node = out
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[0]] = value
+    return out
+'''
+"test_flat.py" = '''
+import unittest
+
+from flat import flatten, unflatten
+
+NESTED = {"db": {"host": "x", "port": 5432, "opts": {"ssl": True}}, "debug": False}
+FLAT = {"db.host": "x", "db.port": 5432, "db.opts.ssl": True, "debug": False}
+
+
+class Flat(unittest.TestCase):
+    def test_flatten(self):
+        self.assertEqual(flatten(NESTED), FLAT)
+
+    def test_unflatten(self):
+        self.assertEqual(unflatten(FLAT), NESTED)
+
+    def test_empty_dict_and_lists_are_values(self):
+        self.assertEqual(flatten({"a": {}, "b": [1, {"c": 2}]}), {"a": {}, "b": [1, {"c": 2}]})
+
+    def test_keys_become_strings(self):
+        self.assertEqual(flatten({1: {2: "x"}}), {"1.2": "x"})
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 4 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+import copy
+from flat import flatten, unflatten
+deep = {"a": {"b": {"c": {"d": 1}}, "e": [2]}, "f": {"g": None}, "h": {}}
+before = copy.deepcopy(deep)
+f = flatten(deep)
+assert f == {"a.b.c.d": 1, "a.e": [2], "f.g": None, "h": {}}, f
+assert deep == before, "input changed"
+assert unflatten(f) == deep
+assert flatten({}) == {} and unflatten({}) == {}
+assert flatten({"x": 1}) == {"x": 1}
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_flat.py"
+text = 'self.assertEqual(flatten({1: {2: "x"}}), {"1.2": "x"})'
+
+[[solution]]
+op = "replace"
+path = "flat.py"
+old = '''        name = prefix + key
+        if isinstance(value, dict):'''
+new = '''        name = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(value, dict) and value:'''
+
+[[solution]]
+op = "replace"
+path = "flat.py"
+old = "        node[parts[0]] = value"
+new = "        node[parts[-1]] = value"

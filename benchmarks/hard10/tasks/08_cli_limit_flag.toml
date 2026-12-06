@@ -1,0 +1,157 @@
+id = "cli_limit_flag"
+tier = "medium"
+goal = "Extend words.py: (1) top_words(text, n=None, min_count=1) returns at most n pairs (all when n is None), keeping only words counted at least min_count times; (2) add command-line options --limit N and --min-count K (both must be whole numbers of at least 1; anything else is an argparse error, exit code 2). Keep the existing output format and order. Make `python -m unittest -q` pass. Do not edit test_words.py or text.txt."
+max_steps = 25
+
+[files]
+"words.py" = '''
+import argparse
+import sys
+
+
+def top_words(text):
+    """(word, count) pairs, most frequent first, ties in alphabetical order.
+    Words are lower-cased and stripped of the punctuation .,!?;:"""
+    counts = {}
+    for raw in text.lower().split():
+        word = raw.strip(".,!?;:")
+        if word:
+            counts[word] = counts.get(word, 0) + 1
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Count the words in a file.")
+    parser.add_argument("path")
+    args = parser.parse_args(argv)
+    with open(args.path, encoding="utf-8") as fh:
+        text = fh.read()
+    for word, count in top_words(text):
+        print(f"{count} {word}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+"text.txt" = '''
+The cat sat. The dog sat! A cat, a dog, the end.
+'''
+"test_words.py" = '''
+import subprocess
+import sys
+import unittest
+
+from words import top_words
+
+TEXT = "b a b c a b"
+
+
+def run(*args):
+    return subprocess.run(
+        [sys.executable, "words.py", "text.txt", *args], capture_output=True, text=True
+    )
+
+
+class Words(unittest.TestCase):
+    def test_function(self):
+        self.assertEqual(top_words(TEXT), [("b", 3), ("a", 2), ("c", 1)])
+        self.assertEqual(top_words(TEXT, 2), [("b", 3), ("a", 2)])
+        self.assertEqual(top_words(TEXT, min_count=2), [("b", 3), ("a", 2)])
+        self.assertEqual(top_words(TEXT, 1, 2), [("b", 3)])
+
+    def test_limit(self):
+        out = run("--limit", "2")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.splitlines(), ["3 the", "2 a"])
+
+    def test_min_count(self):
+        out = run("--min-count", "2")
+        self.assertEqual(out.stdout.splitlines(), ["3 the", "2 a", "2 cat", "2 dog", "2 sat"])
+
+    def test_bad_values(self):
+        for bad in (["--limit", "0"], ["--limit", "-3"], ["--min-count", "x"]):
+            with self.subTest(bad=bad):
+                self.assertEqual(run(*bad).returncode, 2)
+
+    def test_default_unchanged(self):
+        self.assertEqual(len(run().stdout.splitlines()), 6)
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 5 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+import subprocess, sys
+from words import top_words
+def run(*a):
+    return subprocess.run([sys.executable, "words.py", "text.txt", *a], capture_output=True, text=True)
+assert top_words("x y z", None) == [("x", 1), ("y", 1), ("z", 1)]
+assert top_words("x x y", min_count=3) == []
+r = run("--limit", "1", "--min-count", "2")
+assert r.returncode == 0 and r.stdout.splitlines() == ["3 the"], r
+for bad in (["--limit", "abc"], ["--min-count", "0"], ["--limit", "1.5"]):
+    assert run(*bad).returncode == 2, bad
+assert run("--limit", "100").stdout.splitlines() == run().stdout.splitlines()
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_words.py"
+text = 'self.assertEqual(out.stdout.splitlines(), ["3 the", "2 a", "2 cat", "2 dog", "2 sat"])'
+
+[[solution]]
+op = "write"
+path = "words.py"
+content = '''
+import argparse
+import sys
+
+
+def top_words(text, n=None, min_count=1):
+    counts = {}
+    for raw in text.lower().split():
+        word = raw.strip(".,!?;:")
+        if word:
+            counts[word] = counts.get(word, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    ranked = [pair for pair in ranked if pair[1] >= min_count]
+    return ranked if n is None else ranked[:n]
+
+
+def positive(text):
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a whole number: {text}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Count the words in a file.")
+    parser.add_argument("path")
+    parser.add_argument("--limit", type=positive, default=None)
+    parser.add_argument("--min-count", type=positive, default=1)
+    args = parser.parse_args(argv)
+    with open(args.path, encoding="utf-8") as fh:
+        text = fh.read()
+    for word, count in top_words(text, args.limit, args.min_count):
+        print(f"{count} {word}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''

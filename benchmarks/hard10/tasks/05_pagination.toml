@@ -1,0 +1,112 @@
+id = "pagination_bugs"
+tier = "medium"
+goal = "The tests in test_paging.py fail because of bugs in paging.py (page_count, get_page and page_window). Fix paging.py so that `python -m unittest -q` passes. Do not edit test_paging.py."
+max_steps = 25
+
+[files]
+"paging.py" = '''
+def page_count(total, per_page):
+    """How many pages total items fill (the last page may be partly full)."""
+    if per_page <= 0:
+        raise ValueError("per_page must be positive")
+    return total // per_page
+
+
+def get_page(items, page, per_page):
+    """The items on a page. Pages are numbered from 1. A page out of range gives []."""
+    if page < 1:
+        return []
+    start = page * per_page
+    return items[start:start + per_page]
+
+
+def page_window(current, total_pages, size=5):
+    """Up to `size` consecutive page numbers to show in a pager, within 1..total_pages,
+    with `current` as close to the middle as possible. No pages gives []."""
+    half = size // 2
+    start = max(1, current - half)
+    end = min(total_pages, start + size)
+    return list(range(start, end))
+'''
+"test_paging.py" = '''
+import unittest
+
+from paging import get_page, page_count, page_window
+
+
+class Paging(unittest.TestCase):
+    def test_page_count(self):
+        self.assertEqual(page_count(10, 3), 4)
+        self.assertEqual(page_count(9, 3), 3)
+        self.assertEqual(page_count(0, 3), 0)
+        with self.assertRaises(ValueError):
+            page_count(5, 0)
+
+    def test_get_page(self):
+        items = list(range(10))
+        self.assertEqual(get_page(items, 1, 3), [0, 1, 2])
+        self.assertEqual(get_page(items, 4, 3), [9])
+        self.assertEqual(get_page(items, 5, 3), [])
+        self.assertEqual(get_page(items, 0, 3), [])
+
+    def test_window(self):
+        self.assertEqual(page_window(1, 10), [1, 2, 3, 4, 5])
+        self.assertEqual(page_window(5, 10), [3, 4, 5, 6, 7])
+        self.assertEqual(page_window(10, 10), [6, 7, 8, 9, 10])
+        self.assertEqual(page_window(2, 3), [1, 2, 3])
+        self.assertEqual(page_window(1, 0), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+'''
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-m", "unittest", "-q"]
+stdout_contains = "Ran 3 tests"
+
+[[checks]]
+type = "command"
+argv = ["{python}", "-c", '''
+from paging import get_page, page_count, page_window
+assert page_count(1, 10) == 1 and page_count(21, 10) == 3
+assert get_page([], 1, 5) == [] and get_page(list("abcdef"), 2, 4) == ["e", "f"]
+assert page_window(7, 7, size=3) == [5, 6, 7], page_window(7, 7, size=3)
+assert page_window(4, 7, size=3) == [3, 4, 5]
+assert page_window(1, 1) == [1]
+assert page_window(9, 10, size=4) == [7, 8, 9, 10], page_window(9, 10, size=4)
+print("hidden ok")
+''']
+stdout_contains = "hidden ok"
+
+[[checks]]
+type = "file_contains"
+path = "test_paging.py"
+text = "self.assertEqual(page_window(10, 10), [6, 7, 8, 9, 10])"
+
+[[solution]]
+op = "replace"
+path = "paging.py"
+old = "    return total // per_page"
+new = "    return -(-total // per_page)"
+
+[[solution]]
+op = "replace"
+path = "paging.py"
+old = "    start = page * per_page"
+new = "    start = (page - 1) * per_page"
+
+[[solution]]
+op = "replace"
+path = "paging.py"
+old = '''    half = size // 2
+    start = max(1, current - half)
+    end = min(total_pages, start + size)
+    return list(range(start, end))'''
+new = '''    if total_pages <= 0:
+        return []
+    size = min(size, total_pages)
+    start = max(1, current - size // 2)
+    start = min(start, total_pages - size + 1)
+    return list(range(start, start + size))'''
