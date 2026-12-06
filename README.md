@@ -71,19 +71,19 @@ automatic, commands still ask). Press `y` to approve, `n` to refuse, `a` to alwa
 
 ```mermaid
 flowchart LR
-    req(["your request"]) --> v{"--verify<br/>or --check"}
-    v -->|"tests found<br/>and allowed"| draft["first draft<br/>in a sandbox copy"]
-    v -->|"no check"| loop
-    draft -->|"passes"| done(["done, verified"])
-    draft -->|"better: applied"| loop
-    draft -->|"worse: thrown away"| loop
-    loop["agent loop<br/>prompt builder, repair,<br/>stuck detection"] --> perm["permission engine<br/>approval + diff"]
-    perm --> tools["tools: read, edit,<br/>run, search, web"]
+    req(["Request"]) --> chk{"1 · Check"}
+    chk -->|"found"| draft["2 · First draft"]
+    chk -->|"none"| loop
+    draft -->|"passes"| done(["Done, verified"])
+    draft -->|"better"| loop
+    draft -->|"worse"| loop
+    loop["3 · Agent loop"] --> perm["4 · Permission"]
+    perm --> tools["5 · Tools"]
     tools --> loop
-    loop -->|"finish"| check{"check<br/>passes?"}
-    check -->|"no, up to 3 rounds"| loop
-    check -->|"yes"| done
-    loop -->|"step limit or stuck"| stop(["stopped, with the reason"])
+    loop -->|"finish"| fin{"6 · Check passes?"}
+    fin -->|"no, max 3"| loop
+    fin -->|"yes"| done
+    loop -->|"limit or stuck"| stop(["Stopped"])
 
     classDef good fill:#123d2a,stroke:#3fb950,color:#e6edf3
     classDef bad fill:#3d1414,stroke:#f85149,color:#e6edf3
@@ -92,6 +92,16 @@ flowchart LR
     class stop bad
     class perm safe
 ```
+
+| Step | What it is | Specifics |
+| --- | --- | --- |
+| **1 · Check** | The command that proves the work | Your `--check "cmd"` (trusted, you typed it), or with `--verify` the project's own tests, which Pablo finds (unittest, pytest, `npm test`, `cargo test`, `go test`) and runs only after the permission engine allows it. Run once at the start to score the starting point, e.g. *1 passed, 2 failed*. No check: the loop runs without one. |
+| **2 · First draft** | One raw reply, tried safely | With `--verify` and a failing check: the model gets every file in one request and returns full new contents, written to a **sandbox copy** and scored there. **Passes:** applied to your files, re-checked, done in one step. **Better:** applied, the loop continues from it. **Worse**, broken Python or unusable: thrown away, your files untouched. |
+| **3 · Agent loop** | One step per model reply | The prompt is rebuilt every step within the token budget: instructions, notes, a ranked repo map, a summary of older steps, the newest steps, and the check's latest failures. An invalid tool call gets up to **2 repair** tries. |
+| **4 · Permission** | One gate for every change and command | `plan`: read only. `ask` (default): you approve each change, with a diff. `auto-edit`: edits allowed, commands still ask. A refusal goes back to the model as the result. |
+| **5 · Tools** | What the model can do | Read, list, search, edit, write, run a command, notes, and web pages with `--browser`. A call and its result are always saved together. |
+| **6 · Check passes?** | "Done" has to be proven | Finish is accepted only when the check passes. If it fails, its output goes back to the model, up to **3 rounds**. With no check, the run ends as *done, not verified*. |
+| **Stopped** | Ends honestly, with the reason | The step limit, the same call repeated, re-reading files in circles (after one nudge), or the check still failing after 3 rounds. |
 
 <details>
 <summary><b>Show the detailed diagrams</b>: every step of a run, the agent loop, and team mode with both engines</summary>
