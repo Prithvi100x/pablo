@@ -6,10 +6,13 @@ from __future__ import annotations
 import ast
 import os
 import re
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 import pathspec
+
+RACY_NS = 2_000_000_000  # trust a file's cached symbols only once it is 2 s old
 
 SKIP_DIRS = {
     ".git", ".pablo", ".venv", "venv", "env", "node_modules", "__pycache__", "dist", "build",
@@ -106,7 +109,10 @@ class RepoMap:
         except OSError:
             return []
         cached = self._cache.get(path)
-        if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+        # A same-size edit within the clock's resolution keeps mtime and size equal (Windows
+        # timestamps are coarse), so a file changed in the last moments is always read again.
+        settled = time.time_ns() - stat.st_mtime_ns > RACY_NS
+        if cached and settled and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
             return cached[2]
         symbols: list[str] = []
         if stat.st_size <= self.max_file_bytes and path.suffix in LISTED_SUFFIXES - {".md", ".txt"}:

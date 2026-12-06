@@ -319,3 +319,17 @@ async def test_repo_map_helps_without_reading_files(workspace: Path) -> None:
     assert (
         "payments.py" in client.calls[0][0].content and "def refund" in client.calls[0][0].content
     )
+
+
+def test_repo_map_rereads_a_same_size_edit_with_an_unchanged_timestamp(workspace: Path) -> None:
+    """Coarse clocks (Windows) can leave mtime and size equal after an edit."""
+    import os
+
+    path = workspace / "keep.py"
+    path.write_text("def one(): ...\n")
+    stamp = path.stat().st_mtime_ns
+    rm = RepoMap(workspace)
+    assert "def one" in rm.render("task", 500, count)
+    path.write_text("def two(): ...\n")
+    os.utime(path, ns=(stamp, stamp))  # same size, same timestamp: only the content changed
+    assert "def two" in rm.render("task", 500, count)
