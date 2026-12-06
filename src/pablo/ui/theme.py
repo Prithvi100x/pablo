@@ -193,7 +193,19 @@ class PabloConsole(Console):
     def __init__(self, config: UIConfig | None = None, **kwargs: Any) -> None:
         self.config = config or UIConfig()
         self._extra = dict(kwargs)
+        self._legacy_windows = False
         super().__init__(**self._build_kwargs(self.config, kwargs))
+
+    # Rich treats every Windows output without virtual-terminal support as an old console,
+    # pipes and files included, and then writes through the console API in the OEM code page
+    # (which crashed on "✓" when output was redirected). Only a real console is a legacy one.
+    @property
+    def legacy_windows(self) -> bool:  # WINDOWS-VERIFY
+        return self._legacy_windows and self.is_terminal
+
+    @legacy_windows.setter
+    def legacy_windows(self, value: bool) -> None:
+        self._legacy_windows = value
 
     @staticmethod
     def _build_kwargs(config: UIConfig, extra: dict[str, Any]) -> dict[str, Any]:

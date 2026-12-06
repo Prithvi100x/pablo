@@ -17,7 +17,15 @@ class ShellSpec:
     prelude: str = ""
 
     def argv(self, command: str) -> list[str]:
-        return [*self.argv_prefix, self.prelude + command]
+        return [*self.argv_prefix, self.prelude + self._invocable(command)]
+
+    def _invocable(self, command: str) -> str:
+        """PowerShell reads a command that starts with a quoted path ("C:\\x\\python.exe" -c ...)
+        as a string to print, not a program to run: it needs the call operator `&`. With
+        -Command the exit code is then only 0 or 1, so the program's own code is passed on."""
+        if self.name != "powershell" or command.lstrip()[:1] not in ("'", '"'):
+            return command
+        return f"& {command.lstrip()}; if ($null -ne $LASTEXITCODE) {{ exit $LASTEXITCODE }}"
 
 
 # Windows PowerShell defaults to the OEM code page; force UTF-8 so output decodes correctly.

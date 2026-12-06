@@ -411,7 +411,12 @@ def test_prompt_toolkit_completes_slash_commands_when_installed() -> None:
     from prompt_toolkit.document import Document
 
     console, _ = make_test_console(80, "dark", False)
-    session = LineReader(console, enhance=False)._make_prompt_toolkit()
+    try:
+        session = LineReader(console, enhance=False)._make_prompt_toolkit()
+    except Exception as exc:  # Windows without a console (CI): prompt_toolkit cannot start
+        if type(exc).__name__ == "NoConsoleScreenBufferError":
+            pytest.skip("prompt_toolkit needs a real Windows console")
+        raise
     found = list(session.completer.get_completions(Document("/he"), CompleteEvent()))
     assert [c.text for c in found] == ["/help"]
     assert list(session.completer.get_completions(Document("fix a bug"), CompleteEvent())) == []

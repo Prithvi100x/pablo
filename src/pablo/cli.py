@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import platform
 import shutil
 import sys
@@ -88,6 +89,19 @@ def _version(value: bool) -> None:
         raise typer.Exit()
 
 
+def _utf8_output() -> None:
+    """On Windows, redirected output defaults to the ANSI code page (cp1252), which cannot hold
+    Pablo's symbols; write UTF-8 there instead, replacing anything unencodable. WINDOWS-VERIFY"""
+    if sys.platform != "win32":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        reconfigure = getattr(stream, "reconfigure", None)
+        if encoding != "utf8" and reconfigure is not None:
+            with contextlib.suppress(OSError, ValueError):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
@@ -106,6 +120,7 @@ def main(
     ),
 ) -> None:
     """Pablo."""
+    _utf8_output()
     try:
         console.configure(
             resolve_config(theme, plain=plain or None, no_banner=no_banner, debug=debug)

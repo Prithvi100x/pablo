@@ -120,5 +120,41 @@ def test_child_env_has_no_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
 def test_default_shell_and_description(tmp_path: Path) -> None:
     shell = default_shell()
-    assert shell.argv("echo hi")[-1] == "echo hi"
+    assert shell.argv("echo hi")[-1].endswith("echo hi")  # PowerShell adds a UTF-8 prelude
     assert shell.name in describe_environment(tmp_path)
+
+
+def test_powershell_runs_a_quoted_program_and_keeps_its_exit_code() -> None:
+    from pablo.platform.shells import ShellSpec
+
+    ps = ShellSpec("powershell", ("pwsh", "-Command"), "PRELUDE; ")
+    quoted = ps.argv('"C:\\Py\\python.exe" -c "exit(3)"')[-1]
+    assert quoted.startswith('PRELUDE; & "C:\\Py\\python.exe" -c "exit(3)";')
+    assert "exit $LASTEXITCODE" in quoted
+    assert ps.argv("Get-ChildItem")[-1] == "PRELUDE; Get-ChildItem"  # plain commands unchanged
+    sh = ShellSpec("bash", ("bash", "-c"))
+    assert sh.argv('"python3" -c "exit(3)"')[-1] == '"python3" -c "exit(3)"'
+
+
+def test_a_quoted_program_runs_through_the_real_shell(tmp_path: Path) -> None:
+    """On every platform (PowerShell on Windows): a quoted interpreter path runs, and its own
+    exit code comes back."""
+    import asyncio
+
+    from pablo.runtime.verify import command_check
+    from pablo.tools.base import ToolContext
+
+    ctx = ToolContext.create(tmp_path)
+    outcome = asyncio.run(command_check(f'"{PY}" -c "import sys; sys.exit(3)"', ctx)())
+    assert outcome.exit_code == 3 and not outcome.ok
+
+
+def test_only_a_real_console_is_a_legacy_windows_console() -> None:
+    import io
+
+    from pablo.ui.theme import PabloConsole
+
+    piped = PabloConsole(file=io.StringIO(), legacy_windows=True)
+    assert piped.legacy_windows is False  # writing to a pipe or file: no console API, no OEM page
+    terminal = PabloConsole(file=io.StringIO(), legacy_windows=True, force_terminal=True)
+    assert terminal.legacy_windows is True
