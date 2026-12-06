@@ -340,3 +340,20 @@ Three switches in `HarnessOptions`, off by default, all on with `--verify` (`run
   would remove most of those wasted steps.
 - CI lints `benchmarks` and `scripts` too and checks formatting; Windows jobs report but do not
   fail the build until Windows support is verified.
+
+## Windows: CI green on Python 3.11 to 3.13
+Windows CI first stopped at `mypy` (readline has no stubs there), then showed 23 failing tests.
+Three were real bugs for Windows users, fixed:
+1. PowerShell printed a command that starts with a quoted path (`"C:\...\python.exe" -c ...`)
+   instead of running it, so `--check` and `--verify` test commands never ran. Such commands now
+   get the call operator `&`, and the program's own exit code is passed on.
+2. `pablo check` crashed when output was redirected: Rich treated the pipe as an old console and
+   wrote through the cp1252 console API. Only a real console counts as legacy now, and redirected
+   output on Windows is written as UTF-8.
+3. The repo map cached symbols by mtime and size, so a same-size edit within the clock's
+   resolution showed the model the old file (visible on Windows, possible anywhere). Files
+   changed in the last 2 seconds are read again.
+The rest were test assumptions (Unix paths, the PowerShell prelude, timing on slow runners,
+prompt_toolkit without a console). The process-tree timeout test now checks that the
+grandchild's heartbeat stops instead of probing its pid, which was flaky on Linux runners too.
+Windows jobs are now required in CI.

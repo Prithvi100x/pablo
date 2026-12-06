@@ -193,7 +193,7 @@ important. State lives in `.pablo/` (transcripts, snapshots, receipts); treat it
 
 ```bash
 pip install -e ".[dev]"
-ruff check src tests && mypy src && pytest -q    # 540+ tests, no network or real model needed
+ruff check src tests && mypy src && pytest -q    # 550 tests, no network or real model needed
 pablo check                                      # the self-check CI runs on Linux, macOS, Windows
 ```
 
@@ -203,8 +203,9 @@ of every fault found by real runs, and its fix, is in [DEVLOG.md](DEVLOG.md).
 
 ## Status
 
-Version 0.4.0. Built and tested on macOS; Linux, macOS and Windows run in CI. Windows-specific
-code is marked `# WINDOWS-VERIFY` until CI on Windows is green.
+Version 0.4.0. The full test suite and `pablo check` pass in CI on Linux, macOS and Windows
+(Python 3.11, 3.12 and 3.13). Day-to-day development and the real-model runs are on macOS;
+on Windows commands run through PowerShell.
 
 ## License
 
