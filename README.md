@@ -69,28 +69,120 @@ automatic, commands still ask). Press `y` to approve, `n` to refuse, `a` to alwa
 
 ## How it works
 
+### One run, step by step
+
+`pablo run "<request>"` (and every message in `pablo chat`). Green is where the work is proven,
+red is where a run stops, blue is the permission engine: every command and every change to your
+files passes it first.
+
+**1. Before the first step: what will prove the work, and a checked first draft** (`--check`, `--verify`)
+
 ```mermaid
-flowchart LR
-    goal([your request]) --> verify{--verify}
-    verify -->|find tests, run them| draft[one-reply draft<br/>in a sandbox copy]
-    draft -->|passes| done([done, verified])
-    draft -->|better| loop
-    draft -->|worse| loop
-    verify -->|off| loop
-    loop[agent loop<br/>context builder, tool calls,<br/>repair, loop detection] --> perms[permission engine<br/>approval + diff]
-    perms --> tools[tools: read, edit,<br/>run, search, web]
-    tools --> loop
-    loop -->|finish| check{check passes?}
-    check -->|no| loop
-    check -->|yes| done
+flowchart TD
+    req(["Your request"]) --> pick{"What proves the work?"}
+    pick -->|"--check CMD"| given["The check: your command (trusted),<br/>or the detected tests once approved"]
+    pick -->|"--verify, no --check"| detect["Find the project's tests<br/>unittest, pytest, npm test, cargo test, go test"]
+    detect --> askrun{"Permission engine:<br/>may it run them?"}
+    askrun -->|"yes"| given
+    given --> start["Run the check once and score the start<br/>e.g. 1 passed, 2 failed"]
+    start -->|"fails, with --verify"| draft["First draft: one reply,<br/>every file in, full new contents out,<br/>written to a sandbox copy"]
+    draft --> rescore{"Run the check in the copy.<br/>Compared with the start?"}
+    rescore -->|"passes"| apply["Apply to your files<br/>diff shown in ask mode"]
+    apply --> again{"Passes in<br/>your folder?"}
+    again -->|"yes"| verified(["Done, verified, in one step"])
+    rescore -->|"better"| keep["Apply it; the loop starts<br/>from the improved files"]
+    rescore -->|"worse, broken Python<br/>or unusable"| toss["Throw the copy away;<br/>your files are untouched"]
+    pick -->|"neither"| loop(["Agent loop, below"])
+    askrun -->|"no"| loop
+    start -->|"already passes"| loop
+    again -->|"no"| loop
+    keep --> loop
+    toss --> loop
+
+    classDef good fill:#123d2a,stroke:#3fb950,color:#e6edf3
+    classDef safe fill:#1b2b45,stroke:#58a6ff,color:#e6edf3
+    class verified good
+    class askrun,apply safe
 ```
 
-- **Single agent:** `src/pablo/runtime/loop.py`, with the prompt rebuilt each step by
-  `context/builder.py` and the verify-first prelude in `runtime/verify.py`.
-- **Team mode** (`--team`): a planner splits the goal, workers run in parallel (`--parallel N`),
-  each in its own sandbox copy, a verifier runs each subtask's check, one re-plan if needed.
-- **Two harnesses** (`--engine pablo+claude`): Pablo's loop and Claude Code work on the same
-  subtask at the same time in separate sandboxes; the best checked result is applied.
+**2. The agent loop: one step per model reply**
+
+```mermaid
+flowchart TD
+    build["Rebuild the prompt from state, within the token budget:<br/>instructions, notes, ranked repo map, summary, newest steps,<br/>and the check's latest failures"] --> reply["Model reply"]
+    reply --> valid{"A valid<br/>tool call?"}
+    valid -->|"no: repair prompt,<br/>up to 2 tries"| reply
+    valid -->|"a tool"| perm{"Permission engine<br/>plan: read only<br/>ask: you approve, with a diff<br/>auto-edit: edits allowed"}
+    perm -->|"allowed or approved"| tool["Run the tool<br/>read, list, search, edit, write,<br/>run a command, notes, web"]
+    perm -->|"denied or declined"| record
+    tool --> record["Call and result saved together<br/>as one history group"]
+    record --> guard{"Steps left, not repeating,<br/>not re-reading in circles?"}
+    guard -->|"yes"| build
+    guard -->|"no"| stopped(["Stopped, with the reason:<br/>step limit, stuck, or circling"])
+    valid -->|"finish"| fin{"Run the check.<br/>Passes?"}
+    fin -->|"yes"| verified(["Done, verified"])
+    fin -->|"no check set up"| unverified(["Done, not verified by a command"])
+    fin -->|"fails: the output goes back<br/>to the model, up to 3 rounds"| build
+    fin -->|"still failing after 3 rounds"| stopped
+
+    classDef good fill:#123d2a,stroke:#3fb950,color:#e6edf3
+    classDef bad fill:#3d1414,stroke:#f85149,color:#e6edf3
+    classDef safe fill:#1b2b45,stroke:#58a6ff,color:#e6edf3
+    class verified,unverified good
+    class stopped bad
+    class perm safe
+```
+
+### Team mode and the two engines
+
+`pablo run "<goal>" --team --parallel 3 [--engine pablo+claude] --check "pytest -q"`
+
+```mermaid
+flowchart TD
+    goal(["Goal"]) --> plan["Planner: subtasks with dependencies<br/>and a check command for each"]
+    plan --> sched{"Scheduler: every subtask whose dependencies<br/>are done, up to --parallel at once"}
+    sched -->|"each ready subtask"| copies["Fresh sandbox copies of the workspace"]
+    subgraph ATTEMPT["One attempt at one subtask"]
+        copies --> p["Pablo's agent loop<br/>in copy A"]
+        copies --> c["Claude Code, claude -p<br/>in copy B, file tools only<br/>(with --engine pablo+claude)"]
+        p --> judge{"Score every result: the subtask's check<br/>and your --check. Refuse anything worse<br/>or Python that does not compile"}
+        c --> judge
+    end
+    judge -->|"best result"| applyt["Apply it all or nothing, then re-run the check in your folder<br/>(redone once if another subtask changed the same files)"]
+    applyt -->|"passes"| receipt["Proof receipt saved<br/>.pablo/receipts/"]
+    receipt --> sched
+    judge -->|"none passed"| retry{"Attempts left?<br/>3 per subtask"}
+    applyt -->|"fails"| retry
+    retry -->|"yes, with the failure shown"| copies
+    retry -->|"no"| replan["Re-plan the remaining work, once"]
+    replan --> sched
+    sched -->|"all subtasks done"| final["Run your --check;<br/>if it fails, one fix task"]
+    final --> net{"Safety net: is the end<br/>scored worse than the start?"}
+    net -->|"no"| done(["Done"])
+    net -->|"yes"| back(["Every file the run wrote<br/>is put back as it was"])
+
+    classDef good fill:#123d2a,stroke:#3fb950,color:#e6edf3
+    classDef bad fill:#3d1414,stroke:#f85149,color:#e6edf3
+    classDef safe fill:#1b2b45,stroke:#58a6ff,color:#e6edf3
+    class done,receipt good
+    class back bad
+    class applyt,judge,net safe
+```
+
+### Where each part lives
+
+| Part | File | What it guarantees |
+| --- | --- | --- |
+| Agent loop | `src/pablo/runtime/loop.py` | A tool call and its result are always stored together; tools never crash the loop; repair, step limit, finish check |
+| Verify first | `src/pablo/runtime/verify.py` | Finds and runs the tests (with permission); a draft reaches your files only if it scores better |
+| Prompt builder | `src/pablo/context/builder.py` | The prompt is rebuilt every step and fits the budget (tested for 4k to 32k windows) |
+| Repo map | `src/pablo/context/repomap.py` | Files ranked by relevance to the request, with their functions and classes |
+| Permission engine | `src/pablo/safety/permissions.py` | One gate for every write and command, including team checks and detected tests |
+| Stuck detection | `src/pablo/runtime/stuck.py` | Stops repeated calls and re-reading in circles (one nudge, then stop) |
+| Orchestrator | `src/pablo/agents/orchestrator.py` | Parallel subtasks, both engines, retries, one re-plan, the safety net |
+| Sandboxes | `src/pablo/agents/sandbox.py` | Copies of the workspace; results applied all or nothing, with conflict checks |
+| Regression guard | `src/pablo/agents/progress.py` | Scores pytest and unittest output; refuses results that make it worse |
+| Claude Code engine | `src/pablo/agents/claude_code.py` | Runs `claude -p` in a copy with file tools only: no shell, no web |
 
 More: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) ·
 [docs/UI.md](docs/UI.md) · [DEVLOG.md](DEVLOG.md) (every fault found and how it was fixed).
