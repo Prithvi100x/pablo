@@ -23,6 +23,103 @@ from pablo.tools.files import not_found
 DIFF_LINES = 60
 
 
+def _ws(line: str) -> str:
+    return line[: len(line) - len(line.lstrip())]
+
+
+def _decode_escapes(text: str) -> str:
+    """'a\\nb' written as text (a backslash and an n) becomes two lines."""
+    if "\n" in text or ("\\n" not in text and "\\t" not in text):
+        return text
+    return text.replace("\\n", "\n").replace("\\t", "\t")
+
+
+def _line_matches(text: str, old: str, *, any_indent: bool) -> list[tuple[int, int, int]]:
+    """Places where `old` matches `text` line by line, ignoring blank lines and trailing spaces
+    (and, with any_indent, leading spaces). Returns (first line, last line, index of the pair
+    used for the indentation check) for each match."""
+
+    def norm(line: str) -> str:
+        return line.strip() if any_indent else line.rstrip()
+
+    lines = text.split("\n")
+    file_items = [(i, norm(x)) for i, x in enumerate(lines) if x.strip()]
+    wanted = [norm(x) for x in old.split("\n") if x.strip()]
+    if not wanted:
+        return []
+    n = len(wanted)
+    found = []
+    for k in range(len(file_items) - n + 1):
+        if all(file_items[k + j][1] == wanted[j] for j in range(n)):
+            found.append((file_items[k][0], file_items[k + n - 1][0], k))
+    return found
+
+
+def tolerant_replace(text: str, old: str, new: str) -> tuple[str, str] | None:
+    """Apply an edit whose `old` text is a near miss, when exactly one place matches.
+
+    Small models often get the text right but not the blank lines, trailing spaces, indentation,
+    or they write line breaks as a literal backslash-n. Tried in order: escapes, then blank lines
+    and trailing spaces, then a consistent indentation shift (the replacement is re-indented the
+    same way). Returns (new text, how it matched) or None."""
+    notes = []
+    decoded = _decode_escapes(old)
+    if decoded != old:
+        old, new = decoded, _decode_escapes(new)
+        notes.append("read the escaped \\n as line breaks")
+        if count_overlapping(text, old) == 1:
+            at = text.find(old)
+            return text[:at] + new + text[at + len(old) :], "; ".join(notes)
+    old_body = old[:-1] if old.endswith("\n") else old
+    new_body = new[:-1] if new.endswith("\n") else new
+    lines = text.split("\n")
+    for any_indent in (False, True):
+        found = _line_matches(text, old_body, any_indent=any_indent)
+        if len(found) != 1:
+            if found:
+                return None  # more than one place: never guess
+            continue
+        first, last, _ = found[0]
+        new_lines = new_body.split("\n")
+        if any_indent:
+            shifted = _reindent(lines[first : last + 1], old_body, new_lines)
+            if shifted is None:
+                return None
+            new_lines, how = shifted
+            notes.append(how)
+        else:
+            notes.append("matched ignoring blank lines and trailing spaces")
+        return "\n".join(lines[:first] + new_lines + lines[last + 1 :]), "; ".join(notes)
+    return None
+
+
+def _reindent(file_span: list[str], old: str, new_lines: list[str]) -> tuple[list[str], str] | None:
+    """The indentation difference between the file and `old`, applied to `new`, if consistent."""
+    pairs = list(
+        zip(
+            [x for x in file_span if x.strip()],
+            [x for x in old.split("\n") if x.strip()],
+            strict=False,
+        )
+    )
+    f_ws, o_ws = _ws(pairs[0][0]), _ws(pairs[0][1])
+    if f_ws.endswith(o_ws):
+        add = f_ws[: len(f_ws) - len(o_ws)]
+        if any(_ws(f) != add + _ws(o) for f, o in pairs):
+            return None
+        out = [add + x if x.strip() else x for x in new_lines]
+        return out, f"matched after fixing the indentation (added {len(add)} characters)"
+    if o_ws.endswith(f_ws):
+        cut = o_ws[: len(o_ws) - len(f_ws)]
+        if any(_ws(o) != cut + _ws(f) for f, o in pairs):
+            return None
+        if any(x.strip() and not x.startswith(cut) for x in new_lines):
+            return None
+        out = [x[len(cut) :] if x.strip() else x for x in new_lines]
+        return out, f"matched after fixing the indentation (removed {len(cut)} characters)"
+    return None
+
+
 def count_overlapping(text: str, sub: str) -> int:
     """Count matches including overlapping ones ('aa' occurs twice in 'aaa')."""
     count, start = 0, text.find(sub)
@@ -104,11 +201,15 @@ class _Prepared:
     rel: str
     tf: TextFile
     updated: str
+    note: str = ""  # how a near-miss 'old' was matched; empty for an exact match
 
 
 class EditFile(Tool[EditFileArgs]):
     name = "edit_file"
-    description = "Replace exact text in a file. The old text must match exactly once."
+    description = (
+        "Replace text in a file. The old text must match exactly once (blank lines, trailing "
+        "spaces and a consistent indentation difference are tolerated when the match is unique)."
+    )
     risk = "write"
     args_model = EditFileArgs
 
@@ -148,6 +249,8 @@ class EditFile(Tool[EditFileArgs]):
         old = args.old.replace("\r\n", "\n")
         new = args.new.replace("\r\n", "\n")
         count = count_overlapping(tf.text, old)
+        if count == 0 and (near := tolerant_replace(tf.text, old, new)) is not None:
+            return _Prepared(path, rel, tf, near[0], near[1])
         if count != 1:
             if count == 0:
                 first = old.split("\n", 1)[0].strip()
@@ -192,6 +295,7 @@ class EditFile(Tool[EditFileArgs]):
         data = encode_text(prep.updated, prep.tf.newline, prep.tf.bom)
         atomic_write_bytes(prep.path, data)
         ctx.read_hashes[prep.path] = sha256_bytes(data)
+        how = f" ({prep.note})" if prep.note else ""
         return ToolResult(
-            True, f"Edited {prep.rel}\n" + diff_text(prep.rel, prep.tf.text, prep.updated)
+            True, f"Edited {prep.rel}{how}\n" + diff_text(prep.rel, prep.tf.text, prep.updated)
         )

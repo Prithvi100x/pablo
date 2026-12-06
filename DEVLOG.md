@@ -357,3 +357,15 @@ The rest were test assumptions (Unix paths, the PowerShell prelude, timing on sl
 prompt_toolkit without a console). The process-tree timeout test now checks that the
 grandchild's heartbeat stops instead of probing its pid, which was flaky on Linux runners too.
 Windows jobs are now required in CI.
+
+## T26: edit_file tolerates near misses
+The recorded demo without `--verify` failed `edit_file` 9 times in 20 steps: the model's `old`
+text had one blank line more than the file (three newlines between two functions instead of two).
+When the exact text is not found, `edit_file` now tries, in order: literal `\n`/`\t` written as
+text read as line breaks; blank lines and trailing spaces ignored; a consistent indentation shift
+(the replacement re-indented the same way, refused if inconsistent). A tolerant match is used only
+when exactly one place matches, and the result says how it matched. Tests replay the exact text the
+model sent (`tests/test_t26_tolerant_edit.py`).
+Measured after the change, same task and model, without `--verify`: 3 of 3 runs finished in 5 steps
+(about 24 s) with the tests passing. In those runs the model's edits happened to match exactly, so
+the tolerant path was not needed; the earlier 20-step failure was one run, and small models vary.

@@ -16,7 +16,7 @@ Runs on your laptop with a 4B model through Ollama. Checks its own work. Never c
 <p align="center"><img src="docs/demo/demo-animated.svg" alt="Pablo fixing a project with a 4B model: it finds the tests, tries a checked first draft, and finishes verified in one step" width="860"></p>
 
 <p align="center"><sub>A real run, recorded with <code>scripts/record_demo.py</code> (qwen3:4b-instruct on a 16 GB MacBook, sped up).
-The same task without <code>--verify</code> took 20 steps and 150 s and did not finish: <a href="docs/demo/demo-loop.svg">see that run</a>.</sub></p>
+In <a href="docs/demo/demo-loop.svg">one recorded run without <code>--verify</code></a> the model failed every edit over a single extra blank line and gave up after 20 steps; <code>edit_file</code> now tolerates that, and three new runs without <code>--verify</code> each finished in 5 steps.</sub></p>
 
 ## Why Pablo
 
