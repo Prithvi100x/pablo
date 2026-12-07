@@ -13,15 +13,7 @@ Runs on your laptop with a 4B model through Ollama. Checks its own work. Never c
 
 ---
 
-<p align="center"><img src="docs/demo/demo-animated.svg" alt="Pablo fixing a project with a 4B model: it finds the tests, tries a checked first draft, and finishes verified in one step" width="860"></p>
-
-<p align="center"><sub>A real run, recorded with <code>scripts/record_demo.py</code> (qwen3:4b-instruct on a 16 GB MacBook, sped up).
-In <a href="docs/demo/demo-loop.svg">one recorded run without <code>--verify</code></a> the model failed every edit over a single extra blank line and gave up after 20 steps; <code>edit_file</code> now tolerates that, and three new runs without <code>--verify</code> each finished in 5 steps.</sub></p>
-
-<p align="center"><a href="docs/demo/pablo-promo.mp4"><img src="docs/demo/pablo-promo-poster.png" alt="Watch the 40-second Pablo film: Pablo passes 16 of 16 built-in tasks with a 4B model, against 13 of 16 for the model alone and for Claude Code on the same model, with 8 times fewer tokens than Claude Code" width="860"></a></p>
-
-<p align="center"><sub><a href="docs/demo/pablo-promo.mp4"><b>Watch the 40-second film</b></a> (MP4, 15 MB): the 16-task comparison from <a href="docs/EVALS.md">docs/EVALS.md</a>,
-the same task recorded with and without <code>--verify</code>, and the test suite.</sub></p>
+https://github.com/user-attachments/assets/3267647d-1524-4bf6-a848-2f05b00b0c5d
 
 ## Why Pablo
 
