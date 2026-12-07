@@ -382,3 +382,7 @@ The first run of this change failed one test on Ubuntu with Python 3.12:
 1.3 s and took 1.44 s on a busy runner (558 other tests passed). The test now relies on what
 proves parallelism, the model client's peak of two concurrent calls, and no longer on the wall
 clock, which it already skipped on Windows for the same reason.
+macOS jobs then kept waiting for a free runner and were cancelled after 35-40 minutes without
+starting (three times for macOS with Python 3.11). CI now runs macOS on Python 3.13 only; Linux
+and Windows still run 3.11, 3.12 and 3.13, so 7 jobs instead of 9. The required checks on `main`
+are the same 7.
