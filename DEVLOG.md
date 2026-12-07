@@ -369,3 +369,11 @@ model sent (`tests/test_t26_tolerant_edit.py`).
 Measured after the change, same task and model, without `--verify`: 3 of 3 runs finished in 5 steps
 (about 24 s) with the tests passing. In those runs the model's edits happened to match exactly, so
 the tolerant path was not needed; the earlier 20-step failure was one run, and small models vary.
+
+## CI: one run per change
+`main` is now protected (pull request required, the 9 test jobs required, no force-push or
+deletion, admins included). CI ran on every push to any branch and on every pull request, so a
+branch with an open pull request got two identical runs; four quick pushes left macOS jobs waiting
+for a runner until GitHub cancelled one after 39 minutes without starting it. CI now runs on pushes
+to `main` and on pull requests (plus a manual `workflow_dispatch`), and a newer push to the same
+pull request cancels the run it replaces. Runs on `main` are never cancelled.
