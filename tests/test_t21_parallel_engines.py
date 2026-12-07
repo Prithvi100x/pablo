@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-import time
 from pathlib import Path
 from typing import Any, Literal
 
@@ -148,15 +147,12 @@ async def test_independent_subtasks_run_at_the_same_time(ctx: ToolContext) -> No
     plan, files = three_independent_tasks()
     client = RoutingClient(plan, files)
     events: list[Event] = []
-    started = time.monotonic()
     result = await orchestrator(client, ctx, events, parallel=3).run("make three files")
-    took = time.monotonic() - started
     assert result.status == "finished", result.summary
     assert all((ctx.workspace / f).exists() for f in ("a.txt", "b.txt", "c.txt"))
+    # The proof that t1 and t2 ran at the same time is the model client's peak of concurrent calls,
+    # not the wall clock: a busy CI runner made a 1.3 s bound fail at 1.44 s (Ubuntu, Python 3.12).
     assert client.peak == 2  # t1 and t2 together; t3 waits for both
-    # 1 planner call + 3 tasks x 2 steps; t1/t2 overlap, so roughly 5 delays instead of 7
-    if sys.platform != "win32":  # Windows CI starts processes slowly; the peak above is the proof
-        assert took < 0.2 * 6.5
     starts = [e.data["task_id"] for e in events if e.kind == "task_start"]
     assert starts[-1] == "t3" and set(starts[:2]) == {"t1", "t2"}
     plan_event = next(e for e in events if e.kind == "plan")

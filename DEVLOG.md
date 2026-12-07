@@ -377,3 +377,8 @@ branch with an open pull request got two identical runs; four quick pushes left 
 for a runner until GitHub cancelled one after 39 minutes without starting it. CI now runs on pushes
 to `main` and on pull requests (plus a manual `workflow_dispatch`), and a newer push to the same
 pull request cancels the run it replaces. Runs on `main` are never cancelled.
+The first run of this change failed one test on Ubuntu with Python 3.12:
+`test_independent_subtasks_run_at_the_same_time` required the parallel run to finish in under
+1.3 s and took 1.44 s on a busy runner (558 other tests passed). The test now relies on what
+proves parallelism, the model client's peak of two concurrent calls, and no longer on the wall
+clock, which it already skipped on Windows for the same reason.
