@@ -24,10 +24,7 @@ jobs:
             python: "3.11"
           - os: macos-latest
             python: "3.12"
-    # The check keeps its name, but macOS runs on the macos-14 image: macos-latest jobs were assigned
-    # runners that never came online and were cancelled without starting.
-    name: test (${{ matrix.os }}, ${{ matrix.python }})
-    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-14' || matrix.os }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
