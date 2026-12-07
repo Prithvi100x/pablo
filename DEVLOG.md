@@ -369,3 +369,20 @@ model sent (`tests/test_t26_tolerant_edit.py`).
 Measured after the change, same task and model, without `--verify`: 3 of 3 runs finished in 5 steps
 (about 24 s) with the tests passing. In those runs the model's edits happened to match exactly, so
 the tolerant path was not needed; the earlier 20-step failure was one run, and small models vary.
+
+## CI: one run per change
+`main` is now protected (pull request required, the 9 test jobs required, no force-push or
+deletion, admins included). CI ran on every push to any branch and on every pull request, so a
+branch with an open pull request got two identical runs; four quick pushes left macOS jobs waiting
+for a runner until GitHub cancelled one after 39 minutes without starting it. CI now runs on pushes
+to `main` and on pull requests (plus a manual `workflow_dispatch`), and a newer push to the same
+pull request cancels the run it replaces. Runs on `main` are never cancelled.
+The first run of this change failed one test on Ubuntu with Python 3.12:
+`test_independent_subtasks_run_at_the_same_time` required the parallel run to finish in under
+1.3 s and took 1.44 s on a busy runner (558 other tests passed). The test now relies on what
+proves parallelism, the model client's peak of two concurrent calls, and no longer on the wall
+clock, which it already skipped on Windows for the same reason.
+macOS jobs then kept waiting for a free runner and were cancelled after 35-40 minutes without
+starting (three times for macOS with Python 3.11). CI now runs macOS on Python 3.13 only; Linux
+and Windows still run 3.11, 3.12 and 3.13, so 7 jobs instead of 9. The required checks on `main`
+are the same 7.
